@@ -1,8 +1,29 @@
-# API de compras — Monólito Full Cycle
+# Monólito Full Cycle — API de compras
 
-API HTTP em Express para cadastrar produtos e clientes, processar pedidos e consultar a nota fiscal gerada no checkout. O projeto mantém os módulos do repositório base e usa o Use Case de checkout do template.
+API REST desenvolvida em TypeScript e Express para demonstrar o fluxo de compra em um sistema monolítico modular. A aplicação permite cadastrar produtos e clientes, processar um pedido e consultar a nota fiscal criada no checkout.
 
-## Requisitos
+O projeto parte do [repositório base do curso](https://github.com/devfullcycle/fc-monolito) e mantém os módulos de domínio e casos de uso organizados por contexto.
+
+## Fluxo de compra
+
+```mermaid
+flowchart LR
+  A[Cadastro de produto] --> C[Checkout]
+  B[Cadastro de cliente] --> C
+  C --> D[Validação de cliente e estoque]
+  D --> E[Criação do pedido]
+  E --> F[Emissão da nota fiscal]
+  F --> G[Consulta da nota fiscal]
+```
+
+## Tecnologias
+
+- TypeScript
+- Express
+- Jest e Supertest para testes E2E
+- Use Cases, facades, gateways e entidades dos módulos do monólito
+
+## Pré-requisitos
 
 - Node.js 16 ou superior
 - npm
@@ -14,11 +35,15 @@ npm install
 npm start
 ```
 
-A API ficará disponível em `http://localhost:3000` (ou na porta definida pela variável `PORT`). Os dados são mantidos em memória durante a execução do processo.
+Por padrão, a API escuta em `http://localhost:3000`. Para usar outra porta, defina a variável `PORT` antes de iniciar o processo.
+
+> **Armazenamento:** os adaptadores usados pela API guardam clientes, produtos, pedidos e notas fiscais em memória. Os dados são perdidos quando o processo é encerrado.
 
 ## Endpoints
 
-### `POST /products`
+Todas as requisições com corpo devem enviar JSON com o cabeçalho `Content-Type: application/json`.
+
+### Cadastrar produto — `POST /products`
 
 ```json
 {
@@ -29,9 +54,9 @@ A API ficará disponível em `http://localhost:3000` (ou na porta definida pela 
 }
 ```
 
-Retorna `201` e o produto criado, incluindo seu `id`.
+Retorna `201 Created` com o produto criado e seu `id`. Também é possível enviar um `id` opcional no corpo.
 
-### `POST /clients`
+### Cadastrar cliente — `POST /clients`
 
 ```json
 {
@@ -49,22 +74,32 @@ Retorna `201` e o produto criado, incluindo seu `id`.
 }
 ```
 
-Retorna `201` e o cliente criado, incluindo seu `id`.
+Retorna `201 Created` com o cliente e seu `id`. O campo `id` também pode ser informado opcionalmente.
 
-### `POST /checkout`
+### Processar compra — `POST /checkout`
+
+Use os IDs retornados pelos cadastros de produto e cliente:
 
 ```json
 {
   "clientId": "<id do cliente>",
-  "products": [{ "productId": "<id do produto>" }]
+  "products": [
+    { "productId": "<id do produto>" }
+  ]
 }
 ```
 
-Retorna `201` com o pedido processado. A nota fiscal fica disponível pelo ID do pedido.
+O checkout valida a existência do cliente, a disponibilidade do produto e o estoque, cria o pedido e emite a nota fiscal. Retorna `201 Created` com o ID do pedido, o total e os produtos.
 
-### `GET /invoice/{id}`
+### Consultar nota fiscal — `GET /invoice/{id}`
 
-Retorna `200` com a nota fiscal ou `404` quando não existir.
+Informe o ID do pedido retornado pelo checkout. Retorna `200 OK` com a nota fiscal ou `404 Not Found` quando não houver nota com esse ID.
+
+Erros durante o processamento retornam JSON no formato:
+
+```json
+{ "error": "Descrição do erro" }
+```
 
 ## Testes
 
@@ -72,4 +107,12 @@ Retorna `200` com a nota fiscal ou `404` quando não existir.
 npm run test
 ```
 
-O comando executa a verificação de tipos TypeScript e a suíte Jest, incluindo os testes E2E com Supertest.
+O comando verifica os tipos TypeScript e executa todos os testes Jest, incluindo o fluxo E2E dos quatro endpoints com Supertest.
+
+## Estrutura do código
+
+- `src/api.ts`: configura as rotas HTTP e traduz requisições e respostas.
+- `src/server.ts`: inicia o servidor Express.
+- `src/application.ts`: compõe os módulos e adaptadores usados pela API.
+- `src/modules/`: entidades, gateways, facades e casos de uso organizados por módulo.
+- `src/api.e2e.spec.ts`: testes E2E do fluxo de compra.
