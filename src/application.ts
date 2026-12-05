@@ -20,6 +20,8 @@ import FindAllProductsUseCase from "./modules/store-catalog/usecase/find-all-pro
 import PlaceOrderUseCase from "./modules/checkout/usecase/place-order/place-order.usecase";
 import Order from "./modules/checkout/domain/order.entity";
 import CheckoutGateway from "./modules/checkout/gateway/checkout.gateway";
+import InvoiceFacadeFactory from "./modules/invoice/factory/invoice.facade.factory";
+import InvoiceFacadeInterface from "./modules/invoice/facade/invoice.facade.interface";
 
 class MemoryClients implements ClientGateway {
   private clients = new Map<string, Client>();
@@ -59,22 +61,13 @@ class MemoryOrders implements CheckoutGateway {
   async findOrder(id: string): Promise<Order | null> { return this.orders.get(id) || null; }
 }
 
-export interface Invoice {
-  id: string;
-  orderId: string;
-  client: { id: string; name: string; email: string };
-  products: { productId: string; name: string; price: number }[];
-  total: number;
-  issuedAt: Date;
-}
-
 export class Application {
   readonly clients: ClientAdmFacadeInterface;
   readonly products: ProductAdmFacadeInterface;
   readonly catalog: CatalogFacade;
   readonly orders: MemoryOrders;
+  readonly invoice: InvoiceFacadeInterface;
   private checkout: PlaceOrderUseCase;
-  private invoices = new Map<string, Invoice>();
 
   constructor() {
     const clientsRepo = new MemoryClients();
@@ -95,29 +88,34 @@ export class Application {
 
     this.orders = new MemoryOrders();
     this.checkout = new PlaceOrderUseCase(this.clients, this.products, this.catalog, this.orders);
+    this.invoice = InvoiceFacadeFactory.create();
   }
 
   async placeOrder(input: { clientId: string; products: { productId: string }[] }) {
     const result = await this.checkout.execute(input);
     const client = await this.clients.find({ id: input.clientId });
     const order = await this.orders.findOrder(result.id);
-    const invoice: Invoice = {
-      id: result.id,
-      orderId: result.id,
-      client: { id: client.id, name: client.name, email: client.email },
-      products: order.products.map((product) => ({
-        productId: product.id.id,
+    if (!order) throw new Error("Order not found after checkout");
+
+    const invoice = await this.invoice.generate({
+      name: client.name,
+      document: client.document,
+      street: client.address.street,
+      number: client.address.number,
+      complement: client.address.complement,
+      city: client.address.city,
+      state: client.address.state,
+      zipCode: client.address.zipCode,
+      items: order.products.map((product) => ({
+        id: product.id.id,
         name: product.name,
         price: product.salesPrice,
       })),
-      total: result.total,
-      issuedAt: new Date(),
-    };
-    this.invoices.set(invoice.id, invoice);
-    return result;
+    });
+    return { ...result, invoiceId: invoice.id };
   }
 
-  findInvoice(id: string): Invoice | undefined { return this.invoices.get(id); }
+  findInvoice(id: string) { return this.invoice.find({ id }); }
 }
 
 export function makeAddress(input: any): Address {

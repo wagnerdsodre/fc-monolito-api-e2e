@@ -41,15 +41,17 @@ describe("HTTP purchase flow", () => {
     expect(checkout.body).toMatchObject({ total: 100, products: [{ productId: "product-1" }] });
     expect(checkout.body.id).toBeTruthy();
 
-    const invoice = await request(app).get(`/invoice/${checkout.body.id}`);
+    expect(checkout.body.invoiceId).toBeTruthy();
+    const invoice = await request(app).get(`/invoice/${checkout.body.invoiceId}`);
     expect(invoice.status).toBe(200);
     expect(invoice.body).toMatchObject({
-      id: checkout.body.id,
-      orderId: checkout.body.id,
-      client: { id: "client-1", name: "Ada Lovelace" },
-      products: [{ productId: "product-1", name: "Course", price: 100 }],
+      id: checkout.body.invoiceId,
+      name: "Ada Lovelace",
+      document: "12345678900",
+      address: { street: "Main Street", number: "10", city: "London", state: "LN", zipCode: "12345" },
+      items: [{ id: "product-1", name: "Course", price: 100 }],
       total: 100,
     });
-    expect(invoice.body.issuedAt).toBeTruthy();
+    expect(invoice.body.createdAt).toBeTruthy();
   });
 });

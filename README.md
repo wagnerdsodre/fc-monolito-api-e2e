@@ -89,11 +89,11 @@ Use os IDs retornados pelos cadastros de produto e cliente:
 }
 ```
 
-O checkout valida a existência do cliente, a disponibilidade do produto e o estoque, cria o pedido e emite a nota fiscal. Retorna `201 Created` com o ID do pedido, o total e os produtos.
+O checkout valida a existência do cliente, a disponibilidade do produto e o estoque, cria o pedido e emite a nota fiscal pelo módulo Invoice. Retorna `201 Created` com o ID do pedido, o total, os produtos e `invoiceId`.
 
 ### Consultar nota fiscal — `GET /invoice/{id}`
 
-Informe o ID do pedido retornado pelo checkout. Retorna `200 OK` com a nota fiscal ou `404 Not Found` quando não houver nota com esse ID.
+Informe o `invoiceId` retornado pelo checkout. Retorna `200 OK` com os dados da nota (cliente, documento, endereço, itens, total e data de criação) ou `404 Not Found` quando não houver nota com esse ID.
 
 Erros durante o processamento retornam JSON no formato:
 
@@ -115,4 +115,5 @@ O comando verifica os tipos TypeScript e executa todos os testes Jest, incluindo
 - `src/server.ts`: inicia o servidor Express.
 - `src/application.ts`: compõe os módulos e adaptadores usados pela API.
 - `src/modules/`: entidades, gateways, facades e casos de uso organizados por módulo.
+- `src/modules/invoice/`: módulo de nota fiscal, com entidades, Value Object de endereço, Use Cases, gateway, repositório em memória, Facade e Factory.
 - `src/api.e2e.spec.ts`: testes E2E do fluxo de compra.
